@@ -2,7 +2,7 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Phòng thi thử IELTS Speaking</title><link rel="stylesheet" href="style.css"></head><body><main id="app"></main><footer>Tiếng Anh cô Nga - SĐT/Zalo: 0337008020</footer>
 <script src="data.js"></script><script src="common.js"></script>
 <script>
-const P=new URLSearchParams(location.search),API=validApi(P.get('api'))?P.get('api'):null;
+const P=new URLSearchParams(location.search),API=validApi(P.get('api'))?P.get('api'):validApi(DEFAULT_API)?DEFAULT_API:null;
 let tts=null,canRec=!!(navigator.mediaDevices&&window.MediaRecorder),dl=null;
 const EXAMINER=`<svg viewBox="0 0 400 210" role="img" aria-label="Giám khảo ngồi sau bàn">
 <g stroke="#2B2B33" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
@@ -30,18 +30,18 @@ function start(name,u,n1,n3){
   S={name,u,steps:questions(a),i:0,show:true,takes:[],notes:''};step()}
 function home(){
   cleanup();S=null;
-  const name=h('input',{placeholder:'Họ và tên học sinh',autocomplete:'off'});
   const sel=h('select',{},...UNITS.map(u=>h('option',{value:u.n,textContent:`Unit ${String(u.n).padStart(2,'0')} · ${u.t}`})));
-  app.replaceChildren(h('h1',{textContent:'IELTS Speaking · Luyện tự do'}),h('div',{className:'room',innerHTML:EXAMINER}),
-    h('div',{className:'card'},name,h('div',{className:'row'},sel),h('div',{className:'row'},btn('Vào phòng thi',()=>start(name.value.trim(),UNITS[sel.value-1],4,4),'go')),
-    h('p',{className:'note',textContent:'Bài luyện tự do không gửi cho giáo viên. Bài về nhà mở bằng link được giao.'})))}
+  app.replaceChildren(h('h1',{textContent:'IELTS Speaking · Phòng thi thử'}),h('div',{className:'room',innerHTML:EXAMINER}),
+    h('div',{className:'card'},h('div',{className:'row'},sel),h('div',{className:'row'},btn('Chọn Unit này',()=>{if(!API){const u=UNITS[sel.value-1];start('',u,4,4);return}
+      history.replaceState(null,'','?bai=u'+sel.value);homework()},'go')),
+    h('p',{className:'note',textContent:API?'Hạn nộp: 12:00 trưa thứ Bảy hằng tuần.':'Chưa bật nộp bài.'})))}
 function inApp(){
   if(!/Zalo|FBAN|FBAV|Instagram|Messenger/i.test(navigator.userAgent))return null;
   return h('div',{},h('p',{className:'err',textContent:'Đang mở trong Zalo/Facebook nên có thể không ghi âm được. Sao chép link rồi dán vào Safari (iPhone, iPad) hoặc Chrome (Android).'}),
     btn('Sao chép link',()=>navigator.clipboard.writeText(location.href).catch(()=>prompt('Sao chép link này:',location.href))))}
 async function homework(){
   app.replaceChildren(h('p',{textContent:'Đang mở bài tập…'}));
-  let a;try{a=await call(API,{action:'assignment',id:P.get('bai')})}catch(e){app.replaceChildren(h('p',{className:'err',textContent:'Không mở được bài tập. Kiểm tra lại link hoặc mạng. '+e.message}),btn('Thử lại',homework));return}
+  let a;try{a=await call(API,{action:'assignment',id:new URLSearchParams(location.search).get('bai')})}catch(e){app.replaceChildren(h('p',{className:'err',textContent:'Không mở được bài tập. Kiểm tra lại link hoặc mạng. '+e.message}),btn('Thử lại',homework));return}
   const name=h('input',{placeholder:'Họ và tên học sinh'}),cls=h('input',{placeholder:'Lớp'}),err=h('p',{className:'err'});
   app.replaceChildren(h('h1',{textContent:a.title||'Bài tập về nhà'}),h('div',{className:'room',innerHTML:EXAMINER}),
     h('div',{className:'card'},h('p',{textContent:`Unit ${a.unit} · ${UNITS[a.unit-1].t}`}),a.due?h('p',{className:Date.now()>deadline(a.due)?'err':'',textContent:`Hạn nộp: ${dueText(a.due)}`+(Date.now()>deadline(a.due)?' · Đã quá hạn, bài nộp bây giờ sẽ ghi là nộp muộn.':'')}):null,inApp(),a.note?pre(a.note):null,name,h('div',{className:'row'},cls),

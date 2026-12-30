@@ -1,3 +1,4 @@
+const DEFAULT_API=''; // mã triển khai Apps Script
 const app=document.getElementById('app');
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.filter(k=>k!=null&&k!==false));return e};
 const btn=(t,f,c='')=>h('button',{textContent:t,onclick:f,className:c,type:'button'});

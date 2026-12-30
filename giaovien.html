@@ -2,23 +2,23 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Chấm bài - IELTS Speaking</title><link rel="stylesheet" href="style.css"></head><body><main id="app"></main><footer>Tiếng Anh cô Nga - SĐT/Zalo: 0337008020</footer>
 <script src="data.js"></script><script src="common.js"></script>
 <script>
-let API=null,PW=null,DB=null;
-try{API=localStorage.getItem('api')}catch(e){}
+let API=validApi(DEFAULT_API)?DEFAULT_API:null,PW=null,DB=null;
+const hk=new URLSearchParams(location.hash.slice(1)).get('k');
+try{if(hk){localStorage.setItem('gv',hk);history.replaceState(null,'',location.pathname)}PW=hk||localStorage.getItem('gv')}catch(e){PW=hk}
 const T=(action,extra={})=>call(API,{action,password:PW,...extra});
 const link=a=>new URL(`index.html?api=${API}&bai=${a}`,location.href).href;
-function login(msg=''){
-  const api=h('input',{placeholder:'Dán link Web app (…/exec)',value:API||''}),pw=h('input',{type:'password',placeholder:'Mật khẩu giáo viên'}),err=h('p',{className:'err',textContent:msg});
-  const go=async()=>{const m=api.value.match(/\/s\/([A-Za-z0-9_-]{20,})\/exec/);const id=m?m[1]:api.value.trim();
-    if(!validApi(id)){err.textContent='Link Web app chưa đúng.';return}API=id;PW=pw.value;err.textContent='Đang đăng nhập…';
-    try{DB=await T('t_list');try{localStorage.setItem('api',API)}catch(e){}list()}catch(e){err.textContent=e.message}};
-  pw.onkeydown=e=>{if(e.key==='Enter')go()};
-  app.replaceChildren(h('h1',{textContent:'Trang chấm bài của giáo viên'}),h('div',{className:'card'},api,h('div',{className:'row'},pw),h('div',{className:'row'},btn('Đăng nhập',go,'go')),err))}
+async function login(){
+  const say_=(m,c='')=>app.replaceChildren(h('h1',{textContent:'Trang chấm bài của giáo viên'}),h('div',{className:'card'},h('p',{className:c,textContent:m})));
+  if(!API){say_('Trang chấm bài chưa được bật.');return}
+  if(!PW){say_('Mở trang này bằng link giáo viên riêng của cô.');return}
+  say_('Đang tải bài nộp…');
+  try{DB=await T('t_list');list()}catch(e){say_(e.message,'err')}}
 const STATUS={'cho-cham':'⏳ Chờ chấm','da-cham':'✅ Đã chấm','dang-nop':'⚠ Nộp chưa xong'};
 async function reload(){DB=await T('t_list');list()}
 function list(){
-  const title=id=>(DB.assignments.find(a=>a.id===id)||{}).title||id;
+  const title=id=>(DB.assignments.find(a=>a.id===id)||{}).title||String(id).replace(/^u(\d+)$/,'Unit $1 (tự chọn)');
   app.replaceChildren(h('h1',{textContent:'Bài học sinh nộp'}),
-    h('div',{className:'row'},btn('+ Giao bài mới',assign,'go'),btn('📊 Theo dõi tiến trình',progress),btn('Tải lại',()=>reload().catch(e=>alert(e.message))),btn('Đăng xuất',()=>{PW=null;DB=null;login()})),
+    h('div',{className:'row'},btn('+ Giao bài mới',assign,'go'),btn('📊 Theo dõi tiến trình',progress),btn('Tải lại',()=>reload().catch(e=>alert(e.message))),btn('Đăng xuất',()=>{try{localStorage.removeItem('gv')}catch(e){}PW=null;DB=null;login()})),
     h('div',{className:'list'},...(DB.subs.length?DB.subs.map(s=>btn(`${s.name}${s.cls?' · '+s.cls:''} — ${title(s.assignment)} — ${STATUS[s.status]||s.status}${s.late?' · Nộp muộn':''}${s.overall!=null?' · '+s.overall:''}`,()=>open_(s.sid))):[h('p',{textContent:'Chưa có bài nộp.'})])),
     h('h2',{textContent:'Bài đã giao'}),...DB.assignments.map(a=>h('div',{className:'card'},h('div',{textContent:`${a.title} · Unit ${a.unit}${a.due?' · Hạn '+dueText(a.due):''}`}),h('div',{className:'link',textContent:link(a.id)}),
       h('div',{className:'row'},btn('Sao chép link gửi học sinh',()=>navigator.clipboard.writeText(link(a.id)).catch(()=>{}))))))}

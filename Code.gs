@@ -1,5 +1,5 @@
 // Phòng thi thử IELTS Speaking - máy chủ lưu bài (chạy trong tài khoản Google của cô)
-// Cần đặt Script property: TEACHER_PASSWORD (mật khẩu trang chấm bài, từ 8 ký tự)
+// Link giáo viên riêng được tự tạo trong trang tính (tab LINK CUA CO)
 var FOLDER_NAME = 'Mock test IELTS - Bài làm học sinh';
 
 function doPost(e) {
@@ -9,6 +9,7 @@ function doPost(e) {
     var fn = {assignment: getAssignment, start: startSub, answer: saveAnswer, finish: finishSub, result: getResult,
               t_list: tList, t_assign: tAssign, t_sub: tSub, t_audio: tAudio, t_grade: tGrade, t_roster: tRoster}[q.action];
     if (!fn) throw new Error('Yêu cầu không hợp lệ');
+    ensureTeacherLink();
     if (q.action.indexOf('t_') === 0) checkTeacher(q.password);
     out = {ok: true, data: fn(q)};
   } catch (err) {
@@ -17,12 +18,19 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function checkTeacher(pw) {
-  var real = PropertiesService.getScriptProperties().getProperty('TEACHER_PASSWORD');
-  if (!real || real.length < 8) throw new Error('Chưa đặt TEACHER_PASSWORD (từ 8 ký tự) trong Script properties');
-  var cache = CacheService.getScriptCache(), fails = Number(cache.get('fails') || 0);
-  if (fails >= 10) throw new Error('Nhập sai quá nhiều lần. Thử lại sau 15 phút');
-  if (pw !== real) { cache.put('fails', String(fails + 1), 900); throw new Error('Sai mật khẩu'); }
+function ensureTeacherLink() {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('TEACHER_KEY')) return;
+  locked(function () {
+    if (p.getProperty('TEACHER_KEY')) return;
+    var key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    book().insertSheet('LINK CUA CO').appendRow(['Link chấm bài của cô Nga (không gửi cho ai):', 'https://ngavu2808.github.io/mocktest/giaovien.html#k=' + key]);
+    p.setProperty('TEACHER_KEY', key);
+  });
+}
+function checkTeacher(k) {
+  var real = PropertiesService.getScriptProperties().getProperty('TEACHER_KEY');
+  if (!real || k !== real) throw new Error('Link giáo viên không đúng');
 }
 
 function folder() {
@@ -37,7 +45,7 @@ function book() {
   if (id) return SpreadsheetApp.openById(id);
   var ss = SpreadsheetApp.create('Mock test IELTS - Danh sách bài nộp');
   ss.getSheets()[0].setName('BaiTap').appendRow(['id', 'ngayGiao', 'json']);
-  ss.insertSheet('BaiNop').appendRow(['id', 'khoa', 'hocSinh', 'lop', 'baiTap', 'ngay', 'trangThai', 'traLoi', 'cham', 'nopLuc']);
+  ss.insertSheet('BaiNop').appendRow(['id', 'khoa', 'hocSinh', 'lop', 'baiTap', 'ngay', 'trangThai', 'traLoi', 'cham', 'nopLuc', 'linkNghe', 'maThuMuc']);
   DriveApp.getFileById(ss.getId()).moveTo(folder());
   p.setProperty('SHEET_ID', ss.getId());
   return ss;
@@ -55,7 +63,11 @@ function locked(fn) {
   try { var r = fn(); SpreadsheetApp.flush(); return r; } finally { l.releaseLock(); }
 }
 
-function getAssignment(q) { return JSON.parse(find('BaiTap', q.id).v[2]); }
+function getAssignment(q) {
+  var m = /^u([1-9]|[12][0-9]|30)$/.exec(q.id);  // bài tự chọn theo Unit, không cần giao trước
+  if (m) return {id: q.id, title: 'Unit ' + m[1], unit: Number(m[1]), p1: [0, 1, 2, 3], p3: [0, 1, 2, 3], due: '', note: ''};
+  return JSON.parse(find('BaiTap', q.id).v[2]);
+}
 
 function startSub(q) {
   getAssignment({id: q.assignment});
@@ -63,7 +75,9 @@ function startSub(q) {
   if (!name) throw new Error('Chưa nhập họ tên');
   return locked(function () {
     var sid = 's' + newId(12), key = 'k' + newId(24);
-    book().getSheetByName('BaiNop').appendRow([sid, key, name, clean(q.cls, 30), q.assignment, new Date().toISOString(), 'dang-nop', '{}', '']);
+    var day = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd-MM-yyyy HH.mm');
+    var dir = folder().createFolder(name.replace(/^'/, '') + ' - ' + String(q.cls || '').trim().slice(0, 30) + ' - ' + q.assignment + ' - ' + day);
+    book().getSheetByName('BaiNop').appendRow([sid, key, name, clean(q.cls, 30), q.assignment, day, 'dang-nop', '{}', '', '', dir.getUrl(), dir.getId()]);
     return {sid: sid, key: key};
   });
 }
@@ -77,10 +91,11 @@ function saveAnswer(q) {
   if (!(i >= 0 && i < 20 && Math.floor(i) === i)) throw new Error('Số câu không hợp lệ');
   if (!q.audio || q.audio.length > 11000000) throw new Error('File ghi âm trống hoặc quá lớn');
   if (!/^audio\/(webm|mp4|ogg)/.test(q.mime)) throw new Error('Định dạng không hỗ trợ');
-  if (own(q).v[6] !== 'dang-nop') throw new Error('Bài này đã nộp xong');
+  var cur = own(q);
+  if (cur.v[6] !== 'dang-nop') throw new Error('Bài này đã nộp xong');
   var ext = q.mime.indexOf('mp4') > 0 ? 'm4a' : q.mime.indexOf('ogg') > 0 ? 'ogg' : 'webm';
-  var blob = Utilities.newBlob(Utilities.base64Decode(q.audio), q.mime.split(';')[0], q.sid + '_cau' + (i + 1) + '.' + ext);
-  var file = folder().createFile(blob);
+  var blob = Utilities.newBlob(Utilities.base64Decode(q.audio), q.mime.split(';')[0], 'Cau ' + (i + 1) + '.' + ext);
+  var file = DriveApp.getFolderById(cur.v[11]).createFile(blob);
   return locked(function () {
     var s = own(q), a = JSON.parse(s.v[7]);
     a[i] = {fileId: file.getId(), mime: q.mime.split(';')[0]};
