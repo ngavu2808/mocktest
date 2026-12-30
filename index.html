@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Phòng thi thử IELTS Speaking</title><link rel="stylesheet" href="style.css"></head><body><main id="app"></main><footer>Tiếng Anh cô Nga - SĐT/Zalo: 0337008020</footer>
+<script src="data.js"></script><script src="common.js"></script>
+<script>
+const P=new URLSearchParams(location.search),API=validApi(P.get('api'))?P.get('api'):null;
+let tts=null,canRec=!!(navigator.mediaDevices&&window.MediaRecorder),dl=null;
+const EXAMINER=`<svg viewBox="0 0 400 210" role="img" aria-label="Giám khảo ngồi sau bàn">
+<g stroke="#2B2B33" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<rect x="26" y="24" width="74" height="54" rx="6" fill="#fff"/><path d="M40 62l16-20 14 14 8-8 12 14" fill="none"/>
+<circle cx="338" cy="52" r="28" fill="#fff"/><path d="M338 34v18l12 8" fill="none"/>
+<path d="M135 180q0-58 65-58t65 58Z" fill="#1F6B57"/>
+<path d="M148 92q-6-70 52-70t52 70l6 30h-30V92h-56v30h-30Z" fill="#4A2E22"/>
+<ellipse cx="200" cy="82" rx="38" ry="42" fill="#F2C9A5"/>
+<path d="M162 72q34 2 52-24q8 20 26 24q-6-40-40-40t-38 40Z" fill="#4A2E22"/>
+<circle cx="185" cy="84" r="3" fill="#2B2B33"/><circle cx="215" cy="84" r="3" fill="#2B2B33"/>
+<circle cx="185" cy="84" r="11" fill="none"/><circle cx="215" cy="84" r="11" fill="none"/><path d="M196 84h8" fill="none"/>
+<ellipse id="mouth" cx="200" cy="108" rx="9" ry="5" fill="#B5524A"/>
+<rect x="60" y="172" width="280" height="36" rx="6" fill="#C9976B"/><rect x="86" y="154" width="52" height="18" fill="#fff"/><path d="M262 172v-22h22v22M284 156q14 4 0 12" fill="#FFC857"/></g></svg>`;
+function talking(on){document.querySelector('.room')?.classList.toggle('talk',on)}
+function say(text){
+  if(tts){tts.speak(text,{language:'en',rate:.95}).catch(()=>fallback(text));return}
+  fallback(text)}
+function fallback(text){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-GB';const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));u.voice=v.find(x=>/Natural|Google UK|Daniel|Serena/.test(x.name))||v[0]||null;u.rate=.92;u.onstart=()=>talking(true);u.onend=u.onerror=()=>talking(false);speechSynthesis.speak(u)}
+function stopVoice(){tts&&tts.stop();window.speechSynthesis&&speechSynthesis.cancel();talking(false)}
+
+let S=null,tick=null,rec=null,stream=null,recToken=0;
+const shuffle=a=>[...a].sort(()=>Math.random()-.5);
+function start(name,u,n1,n3){
+  const a={unit:u.n,p1:shuffle(u.p1.map((_,i)=>i)).slice(0,n1),p3:u.p3.map((_,i)=>i).slice(0,n3)};
+  S={name,u,steps:questions(a),i:0,show:true,takes:[],notes:''};step()}
+function home(){
+  cleanup();S=null;
+  const name=h('input',{placeholder:'Họ và tên học sinh',autocomplete:'off'});
+  const sel=h('select',{},...UNITS.map(u=>h('option',{value:u.n,textContent:`Unit ${String(u.n).padStart(2,'0')} · ${u.t}`})));
+  app.replaceChildren(h('h1',{textContent:'IELTS Speaking · Luyện tự do'}),h('div',{className:'room',innerHTML:EXAMINER}),
+    h('div',{className:'card'},name,h('div',{className:'row'},sel),h('div',{className:'row'},btn('Vào phòng thi',()=>start(name.value.trim(),UNITS[sel.value-1],4,4),'go')),
+    h('p',{className:'note',textContent:'Bài luyện tự do không gửi cho giáo viên. Bài về nhà mở bằng link được giao.'})))}
+function inApp(){
+  if(!/Zalo|FBAN|FBAV|Instagram|Messenger/i.test(navigator.userAgent))return null;
+  return h('div',{},h('p',{className:'err',textContent:'Đang mở trong Zalo/Facebook nên có thể không ghi âm được. Sao chép link rồi dán vào Safari (iPhone, iPad) hoặc Chrome (Android).'}),
+    btn('Sao chép link',()=>navigator.clipboard.writeText(location.href).catch(()=>prompt('Sao chép link này:',location.href))))}
+async function homework(){
+  app.replaceChildren(h('p',{textContent:'Đang mở bài tập…'}));
+  let a;try{a=await call(API,{action:'assignment',id:P.get('bai')})}catch(e){app.replaceChildren(h('p',{className:'err',textContent:'Không mở được bài tập. Kiểm tra lại link hoặc mạng. '+e.message}),btn('Thử lại',homework));return}
+  const name=h('input',{placeholder:'Họ và tên học sinh'}),cls=h('input',{placeholder:'Lớp'}),err=h('p',{className:'err'});
+  app.replaceChildren(h('h1',{textContent:a.title||'Bài tập về nhà'}),h('div',{className:'room',innerHTML:EXAMINER}),
+    h('div',{className:'card'},h('p',{textContent:`Unit ${a.unit} · ${UNITS[a.unit-1].t}`}),a.due?h('p',{className:Date.now()>deadline(a.due)?'err':'',textContent:`Hạn nộp: ${dueText(a.due)}`+(Date.now()>deadline(a.due)?' · Đã quá hạn, bài nộp bây giờ sẽ ghi là nộp muộn.':'')}):null,inApp(),a.note?pre(a.note):null,name,h('div',{className:'row'},cls),
+      h('div',{className:'row'},btn('Nghe thử giọng giám khảo',()=>say('Good morning. Welcome to your speaking test.')),
+      btn('Bắt đầu làm bài',()=>{if(!name.value.trim()){err.textContent='Cần nhập họ và tên.';return}
+        if(!canRec){err.textContent='Trình duyệt này không ghi âm được. Mở link bằng Chrome hoặc Safari, không mở trong Zalo.';return}
+        S={name:name.value.trim(),cls:cls.value.trim(),a,u:UNITS[a.unit-1],steps:questions(a),i:0,show:true,takes:[],notes:'',sent:{}};step()},'go')),err))}
+window.onbeforeunload=e=>{if(S&&S.a&&!S.done&&S.takes.some(Boolean)){e.preventDefault();e.returnValue=''}};
+const b64=blob=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(blob)});
+async function submit(status,button){
+  button.disabled=true;
+  try{
+    S.sub=S.sub||await call(API,{action:'start',assignment:S.a.id,name:S.name,cls:S.cls});
+    for(let i=0;i<S.steps.length;i++){const t=S.takes[i];if(!t||S.sent[i]===t)continue;
+      status.textContent=`Đang gửi câu ${i+1}/${S.steps.length}…`;
+      await call(API,{action:'answer',...S.sub,index:i,mime:t.blob.type,audio:await b64(t.blob)});S.sent[i]=t}
+    await call(API,{action:'finish',...S.sub});S.done=true;
+    const link=`${location.origin}${location.pathname}?api=${API}&kq=${S.sub.sid}.${S.sub.key}`;
+    try{localStorage.setItem('kq-'+S.a.id,link)}catch(e){}
+    app.replaceChildren(h('h1',{textContent:'Đã nộp bài'}),h('div',{className:'card'},h('p',{textContent:'Lưu link này để xem điểm và nhận xét sau khi được chấm:'}),h('div',{className:'link',textContent:link}),
+      h('div',{className:'row'},btn('Sao chép link',()=>navigator.clipboard.writeText(link).catch(()=>{})))));
+  }catch(e){status.textContent='Chưa nộp được: '+e.message+'. Bấm Nộp bài để thử lại, đừng đóng trang.';button.disabled=false}}
+async function showResult(){
+  app.replaceChildren(h('p',{textContent:'Đang tải…'}));
+  const [sid,key]=P.get('kq').split('.');
+  let r;try{r=await call(API,{action:'result',sid,key})}catch(e){app.replaceChildren(h('p',{className:'err',textContent:e.message}));return}
+  const g=r.grade,st=questions(r.assignment);
+  app.replaceChildren(h('h1',{textContent:`${r.name} · ${r.assignment.title||'Bài tập'}`}),
+    !g?h('div',{className:'card',textContent:'Bài đã nộp, đang chờ chấm.'}):h('div',{className:'card'},h('h2',{textContent:`Band tổng: ${g.overall}`}),
+      ...[['Fluency and Coherence',g.fc],['Lexical Resource',g.lr],['Grammatical Range and Accuracy',g.gra],['Pronunciation',g.p]].map(([n,v])=>h('div',{textContent:`${n}: ${v}`})),
+      g.comment?h('h2',{textContent:'Nhận xét'}):null,g.comment?pre(g.comment):null),
+    ...(g?st.map((s,i)=>h('div',{className:'card'},h('span',{className:'chip',textContent:s.label}),pre(s.q),g.notes&&g.notes[i]?pre('Góp ý: '+g.notes[i],'link'):null,h('details',{},h('summary',{textContent:'Xem bài mẫu'}),pre(s.m)))):[]))}
+function cleanup(){clearInterval(tick);stopVoice();recToken++;
+  if(rec&&rec.state!=='inactive'){rec.onstop=null;rec.stop()}rec=null;
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function step(){
+  cleanup();window.scrollTo(0,0);
+  const st=S.steps[S.i];
+  const room=h('div',{className:'room',innerHTML:EXAMINER});
+  const qEl=h('div',{className:'q',textContent:st.q});qEl.style.whiteSpace='pre-line';qEl.hidden=!S.show&&st.part!==2;
+  const spoken=st.part===2?`Now here is your topic. ${st.q.replace(/\n/g,'. ').replace(/•/g,'')}`:st.q;
+  const timer=h('div',{className:'timer',textContent:mmss(st.limit)});
+  const status=h('div',{className:'note'});status.setAttribute('aria-live','polite');
+  const play=h('div');
+  const run=(secs,done)=>{clearInterval(tick);const t0=Date.now();timer.classList.remove('over');timer.textContent=mmss(secs);
+    tick=setInterval(()=>{const left=secs-Math.floor((Date.now()-t0)/1000);timer.textContent=mmss(Math.max(0,left));
+      if(left<=0){clearInterval(tick);timer.classList.add('over');done&&done()}},250)};
+  const stop=()=>{clearInterval(tick);if(rec&&rec.state!=='inactive')rec.stop();recBtn.textContent='🎙 Ghi âm lại';recBtn.className='rec'};
+  const recBtn=btn('🎙 Bắt đầu trả lời',async()=>{
+    if(rec&&rec.state==='recording'){stop();return}
+    stopVoice();
+    if(!canRec){run(st.limit,()=>status.textContent='Hết giờ.');status.textContent='Thiết bị này không ghi âm được. Đồng hồ vẫn chạy.';return}
+    const token=++recToken,i=S.i;recBtn.disabled=true;
+    try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:true})}
+    catch(e){canRec=false;recBtn.disabled=false;recBtn.textContent='⏱ Bấm giờ trả lời';status.textContent='Không mở được micro. Vẫn có thể trả lời và bấm giờ.';return}
+    if(token!==recToken){stream&&stream.getTracks().forEach(t=>t.stop());stream=null;return}
+    const type=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    const chunks=[],r=new MediaRecorder(stream,{...(type&&{mimeType:type}),audioBitsPerSecond:48000});rec=r;
+    r.ondataavailable=e=>chunks.push(e.data);
+    r.onstop=()=>{const blob=new Blob(chunks,{type:r.mimeType});const url=URL.createObjectURL(blob);S.takes[i]={blob,url};
+      play.replaceChildren(h('audio',{controls:true,src:url}));status.textContent='Đã lưu câu trả lời.'};
+    r.start();recBtn.disabled=false;recBtn.textContent='⏹ Dừng';status.textContent='● Đang ghi âm';run(st.limit,stop);
+  },'rec');
+  if(S.takes[S.i])play.append(h('audio',{controls:true,src:S.takes[S.i].url}));
+  const card=h('div',{className:'card'},h('span',{className:'chip',textContent:st.label}),qEl,
+    h('div',{className:'row'},btn('🔊 Nghe câu hỏi',()=>say(spoken)),
+      st.part!==2?btn('Ẩn/hiện chữ',()=>{S.show=!S.show;qEl.hidden=!S.show}):null));
+  if(st.part===2){const notes=h('textarea',{rows:4,value:S.notes,placeholder:'Ghi từ khoá chuẩn bị (1 phút)'});notes.oninput=()=>S.notes=notes.value;
+    card.append(h('div',{className:'row'},notes),h('div',{className:'row'},btn('⏳ Chuẩn bị 1 phút',()=>{if(rec&&rec.state==='recording')return;run(60,()=>{status.textContent='Hết giờ chuẩn bị. Mời trả lời.';say('All right. Please start speaking now.')});status.textContent='Đang chuẩn bị'})))}
+  const last=S.i===S.steps.length-1;
+  app.replaceChildren(h('h2',{textContent:`Unit ${S.u.n} · ${S.u.t}`}),room,card,
+    h('div',{className:'card'},timer,h('div',{className:'row'},recBtn),status,play),
+    h('div',{className:'row'},S.i?btn('← Câu trước',()=>{S.i--;step()}):btn('← Thoát',()=>{if(S.a){if(S.i===0)homework()}else home()}),
+      btn(last?'Kết thúc bài thi':'Câu tiếp →',()=>{if(rec&&rec.state==='recording'){rec.addEventListener('stop',()=>next(last));stop()}else next(last)},'go')));
+  say(spoken);
+}
+function next(last){if(last)result();else{S.i++;step()}}
+function result(){
+  cleanup();window.scrollTo(0,0);
+  const status=h('p',{});status.setAttribute('aria-live','polite');
+  const missing=S.steps.filter((_,i)=>!S.takes[i]).length;
+  const send=btn('📤 Nộp bài',()=>{if(!S.takes.some(Boolean)){status.textContent='Chưa có bản ghi nào.';return}submit(status,send)},'go');
+  app.replaceChildren(h('h1',{textContent:S.a?'Kiểm tra và nộp bài':'Kết thúc bài luyện'}),
+    ...S.steps.map((st,i)=>{const t=S.takes[i];return h('div',{className:'card'},h('span',{className:'chip',textContent:st.label}),pre(st.q),
+      t?h('audio',{controls:true,src:t.url}):h('p',{className:'err',textContent:'Chưa ghi âm câu này.'}),
+      S.a?h('div',{className:'row'},btn('Ghi lại câu này',()=>{if(S.sub){status.textContent='Đang nộp dở, hãy bấm Nộp bài.';return}S.i=i;step()})):h('details',{},h('summary',{textContent:'Xem bài mẫu'}),pre(st.m)))}),
+    S.a?h('div',{className:'card'},missing?h('p',{className:'err',textContent:`Còn ${missing} câu chưa ghi âm.`}):null,h('div',{className:'row'},send),status):h('div',{className:'row'},btn('Chọn đề khác',home,'go')))}
+if(API&&P.get('kq'))showResult();else if(API&&P.get('bai'))homework();else home();
+
+</script></body></html>

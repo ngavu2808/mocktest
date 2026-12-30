@@ -1,0 +1,31 @@
+CÀI ĐẶT PHÒNG THI THỬ IELTS CÓ CHẤM BÀI (làm 1 lần, nên dùng máy tính)
+
+A. MÁY CHỦ LƯU BÀI (tài khoản Google của cô)
+1. Vào script.google.com > New project.
+2. Xoá chữ có sẵn, dán toàn bộ nội dung file Code.gs, bấm Save.
+3. Project Settings (bánh răng) > Script properties > Add:
+   Property: TEACHER_PASSWORD
+   Value: mật khẩu cô tự đặt (từ 8 ký tự, không gửi cho ai)
+4. Deploy > New deployment > chọn loại Web app.
+   Execute as: Me.  Who has access: Anyone.
+5. Cấp quyền khi Google hỏi. Google có thể cảnh báo "app chưa xác minh" vì đây là
+   mã riêng của cô: Advanced > Go to (tên dự án).
+6. Sao chép link Web app (kết thúc bằng /exec).
+
+B. ĐƯA TRANG WEB LÊN MẠNG
+1. Vào app.netlify.com/drop, đăng nhập (tạo tài khoản miễn phí để trang không bị mất).
+2. Kéo thả cả thư mục "site" vào. Netlify cho cô một địa chỉ web.
+
+C. DÙNG HẰNG NGÀY
+- Vào "Theo dõi tiến trình" > nhập danh sách lớp (mỗi dòng một tên) > Lưu.
+  Học sinh cần điền đúng họ tên như trong danh sách.
+- Hạn nộp mặc định 12:00 trưa thứ Bảy. Nộp sau hạn vẫn nhận, đánh dấu "Nộp muộn".
+- Nếu cập nhật Code.gs: Deploy > Manage deployments > Edit > Version: New version.
+- Trang của cô:  <địa chỉ>/giaovien.html  > dán link /exec > nhập mật khẩu.
+- Bấm "Giao bài mới" > "Sao chép link gửi học sinh" > gửi qua Zalo.
+- Học sinh mở link bằng Chrome hoặc Safari, ghi âm, bấm "Nộp bài".
+- Cô bấm "Tải lại", mở bài, nghe, chấm, "Lưu điểm".
+- Học sinh xem điểm bằng link kết quả nhận được sau khi nộp.
+
+Bài nộp nằm trong thư mục Drive "Mock test IELTS - Bài làm học sinh".
+Đừng chia sẻ thư mục này hay dự án Apps Script cho người khác.

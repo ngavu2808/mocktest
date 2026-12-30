@@ -1,0 +1,21 @@
+
+:root{--bg:#F3F6F4;--card:#fff;--ink:#14332A;--p:#1F6B57;--s:#DDF4EA;--a:#FFC857;--y:#FFF3CF;--r:#A83A2A}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:600 18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:28px;line-height:1.25;color:var(--p);margin:8px 0}h2{font-size:21px;color:var(--p);margin:14px 0 6px}
+.card{background:var(--card);border:2px solid var(--p);border-radius:18px;padding:16px;margin:12px 0}
+button,select,input,textarea{font:700 18px system-ui,sans-serif;color:var(--ink);border:2px solid var(--p);border-radius:12px;padding:10px 16px;background:#fff}
+input,select,textarea{width:100%}button{cursor:pointer}button.go{background:var(--p);color:#fff}button.rec{background:var(--r);border-color:var(--r);color:#fff}button:disabled{opacity:.45}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.room{background:var(--s);border-radius:18px;text-align:center;padding:10px 10px 0;border:2px solid var(--p)}
+.room svg{width:min(320px,80%);display:block;margin:0 auto}
+.q{font-size:23px;line-height:1.35}.timer{font:800 34px ui-monospace,monospace;color:var(--p)}.timer.over{color:var(--r)}
+.talk #mouth{animation:m .35s infinite alternate}@keyframes m{from{transform:scaleY(.35)}to{transform:scaleY(1.3)}}
+#mouth{transform-origin:200px 108px}
+audio{width:100%;margin-top:6px}.note{font-size:15px}.chip{display:inline-block;background:var(--y);border-radius:20px;padding:2px 14px;font-size:15px}
+footer{text-align:center;font-size:15px;color:var(--p);padding:20px 0}
+.ck{display:flex;gap:10px;margin:8px 0;align-items:flex-start}.ck input{width:22px;height:22px;flex:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+label{display:block;margin-top:8px}.err{color:var(--r)}.list button{display:block;width:100%;text-align:left;margin:8px 0}.link{word-break:break-all;background:var(--y);border-radius:10px;padding:8px;font-size:15px}.score{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center}textarea{margin-top:8px}
+.scroll{overflow-x:auto;margin:12px 0}table{border-collapse:collapse;background:#fff}th,td{border:1px solid var(--p);padding:6px 10px;text-align:left;min-width:84px}button.cell{padding:6px 10px}input,select,textarea{font-size:16px}

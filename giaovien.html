@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Chấm bài - IELTS Speaking</title><link rel="stylesheet" href="style.css"></head><body><main id="app"></main><footer>Tiếng Anh cô Nga - SĐT/Zalo: 0337008020</footer>
+<script src="data.js"></script><script src="common.js"></script>
+<script>
+let API=null,PW=null,DB=null;
+try{API=localStorage.getItem('api')}catch(e){}
+const T=(action,extra={})=>call(API,{action,password:PW,...extra});
+const link=a=>new URL(`index.html?api=${API}&bai=${a}`,location.href).href;
+function login(msg=''){
+  const api=h('input',{placeholder:'Dán link Web app (…/exec)',value:API||''}),pw=h('input',{type:'password',placeholder:'Mật khẩu giáo viên'}),err=h('p',{className:'err',textContent:msg});
+  const go=async()=>{const m=api.value.match(/\/s\/([A-Za-z0-9_-]{20,})\/exec/);const id=m?m[1]:api.value.trim();
+    if(!validApi(id)){err.textContent='Link Web app chưa đúng.';return}API=id;PW=pw.value;err.textContent='Đang đăng nhập…';
+    try{DB=await T('t_list');try{localStorage.setItem('api',API)}catch(e){}list()}catch(e){err.textContent=e.message}};
+  pw.onkeydown=e=>{if(e.key==='Enter')go()};
+  app.replaceChildren(h('h1',{textContent:'Trang chấm bài của giáo viên'}),h('div',{className:'card'},api,h('div',{className:'row'},pw),h('div',{className:'row'},btn('Đăng nhập',go,'go')),err))}
+const STATUS={'cho-cham':'⏳ Chờ chấm','da-cham':'✅ Đã chấm','dang-nop':'⚠ Nộp chưa xong'};
+async function reload(){DB=await T('t_list');list()}
+function list(){
+  const title=id=>(DB.assignments.find(a=>a.id===id)||{}).title||id;
+  app.replaceChildren(h('h1',{textContent:'Bài học sinh nộp'}),
+    h('div',{className:'row'},btn('+ Giao bài mới',assign,'go'),btn('📊 Theo dõi tiến trình',progress),btn('Tải lại',()=>reload().catch(e=>alert(e.message))),btn('Đăng xuất',()=>{PW=null;DB=null;login()})),
+    h('div',{className:'list'},...(DB.subs.length?DB.subs.map(s=>btn(`${s.name}${s.cls?' · '+s.cls:''} — ${title(s.assignment)} — ${STATUS[s.status]||s.status}${s.late?' · Nộp muộn':''}${s.overall!=null?' · '+s.overall:''}`,()=>open_(s.sid))):[h('p',{textContent:'Chưa có bài nộp.'})])),
+    h('h2',{textContent:'Bài đã giao'}),...DB.assignments.map(a=>h('div',{className:'card'},h('div',{textContent:`${a.title} · Unit ${a.unit}${a.due?' · Hạn '+dueText(a.due):''}`}),h('div',{className:'link',textContent:link(a.id)}),
+      h('div',{className:'row'},btn('Sao chép link gửi học sinh',()=>navigator.clipboard.writeText(link(a.id)).catch(()=>{}))))))}
+function nextSaturday(){const d=new Date(Date.now()+7*3600e3);let add=(6-d.getUTCDay()+7)%7;if(add===0&&d.getUTCHours()>=12)add=7;d.setUTCDate(d.getUTCDate()+add);return d.toISOString().slice(0,10)}
+function progress(){
+  const as=[...DB.assignments].reverse(),done=DB.subs.filter(s=>s.status!=='dang-nop');
+  const people=new Map(DB.roster.map(n=>[norm(n),{name:n,inList:true}]));
+  done.forEach(s=>{const k=norm(s.name);if(!people.has(k))people.set(k,{name:s.name.replace(/^'/,''),inList:false})});
+  const find=(k,a)=>{const m=done.filter(s=>s.assignment===a.id&&norm(s.name)===k);return m.find(s=>!s.late)||m[0]};
+  const weeks=[...as].reverse().map(a=>{const got=DB.roster.filter(n=>find(norm(n),a)),miss=DB.roster.filter(n=>!find(norm(n),a)),over=a.due&&Date.now()>deadline(a.due);
+    return h('div',{className:'card'},h('h2',{textContent:a.title}),a.due?h('div',{textContent:'Hạn: '+dueText(a.due)}):null,
+      h('div',{textContent:`Đã nộp: ${got.length}/${DB.roster.length}`}),miss.length?h('p',{className:over?'err':'',textContent:(over?'Chưa nộp (quá hạn): ':'Chưa nộp: ')+miss.join(', ')}):null)});
+  const cell=(k,a)=>{const s=find(k,a);const td=h('td');
+    if(!s)td.textContent=a.due&&Date.now()>deadline(a.due)?'❌':'…';
+    else td.append(btn((s.late?'⏰':'✅')+(s.overall!=null?' '+s.overall:''),()=>open_(s.sid),'cell'));return td};
+  const table=h('table',{},h('tr',{},h('th',{textContent:'Học sinh'}),...as.map(a=>h('th',{textContent:a.title}))),
+    ...[...people].map(([k,p])=>h('tr',{},h('th',{textContent:p.name+(p.inList?'':' (ngoài danh sách)')}),...as.map(a=>cell(k,a)))));
+  const box=h('textarea',{rows:6,value:DB.roster.join('\n'),placeholder:'Mỗi dòng một học sinh'}),msg=h('p');
+  app.replaceChildren(h('h1',{textContent:'Theo dõi tiến trình'}),btn('← Quay lại',list),
+    h('div',{className:'card'},h('h2',{textContent:'Danh sách lớp'}),box,h('div',{className:'row'},btn('Lưu danh sách',async()=>{msg.textContent='Đang lưu…';
+      try{DB.roster=await T('t_roster',{names:box.value.split('\n')});progress()}catch(e){msg.textContent=e.message}},'go')),msg),
+    h('div',{className:'scroll'},table),h('p',{className:'note',textContent:'✅ đúng hạn · ⏰ nộp muộn · ❌ chưa nộp, quá hạn · … chưa đến hạn · số là band đã chấm'}),...weeks)}
+function assign(){
+  const title=h('input',{placeholder:'Tên bài, ví dụ: Bài về nhà tuần 1'}),due=h('input',{type:'date',value:nextSaturday()}),note=h('textarea',{rows:2,placeholder:'Lời dặn (nếu có)'}),err=h('p',{className:'err'});
+  const sel=h('select',{},...UNITS.map(u=>h('option',{value:u.n,textContent:`Unit ${u.n} · ${u.t}`})));
+  const box=h('div');
+  const fill=()=>{const u=UNITS[sel.value-1];box.replaceChildren(...['p1','p3'].flatMap(k=>[h('h2',{textContent:k==='p1'?'Câu hỏi Part 1':'Câu hỏi Part 3'}),
+    ...u[k].map((q,i)=>h('label',{className:'ck'},h('input',{type:'checkbox',checked:i<4,value:i,name:k}),h('span',{textContent:q.q})))]),h('h2',{textContent:'Part 2'}),pre(u.cue.join('\n')))};
+  sel.onchange=fill;fill();
+  const save=btn('Giao bài',async()=>{const pick=k=>[...box.querySelectorAll(`input[name=${k}]:checked`)].map(x=>+x.value);
+    save.disabled=true;err.textContent='Đang lưu…';
+    try{await T('t_assign',{assignment:{title:title.value||`Unit ${sel.value}`,unit:+sel.value,p1:pick('p1'),p3:pick('p3'),due:due.value,note:note.value}});await reload()}
+    catch(e){err.textContent=e.message;save.disabled=false}},'go');
+  app.replaceChildren(h('h1',{textContent:'Giao bài mới'}),h('div',{className:'card'},title,h('div',{className:'row'},sel),h('label',{textContent:'Hạn nộp (12:00 trưa ngày chọn, mặc định thứ Bảy)'}),due,note,box,h('div',{className:'row'},btn('← Quay lại',list),save),err))}
+async function open_(sid){
+  app.replaceChildren(h('p',{textContent:'Đang mở bài…'}));
+  let s;try{s=await T('t_sub',{sid})}catch(e){app.replaceChildren(h('p',{className:'err',textContent:e.message}),btn('← Quay lại',list));return}
+  const g=s.grade||{notes:{}},st=questions(s.assignment),notes=[];
+  const cards=st.map((q,i)=>{const holder=h('div',{className:'row'});
+    if(s.answers[i]){const b=btn('▶ Nghe câu trả lời',async()=>{b.disabled=true;b.textContent='Đang tải…';
+      try{const r=await T('t_audio',{sid,index:i});const bytes=Uint8Array.from(atob(r.audio),c=>c.charCodeAt(0));
+        const au=h('audio',{controls:true,src:URL.createObjectURL(new Blob([bytes],{type:r.mime}))});holder.replaceChildren(au);au.play().catch(()=>{})}
+      catch(e){b.disabled=false;b.textContent='Lỗi, bấm thử lại'}},'go');holder.append(b)}
+    else holder.append(h('span',{className:'err',textContent:'Không có bản ghi.'}));
+    notes[i]=h('textarea',{rows:2,placeholder:'Góp ý cho câu này',value:(g.notes||{})[i]||''});
+    return h('div',{className:'card'},h('span',{className:'chip',textContent:q.label}),pre(q.q),holder,notes[i],h('details',{},h('summary',{textContent:'Bài mẫu'}),pre(q.m)))});
+  const band=()=>h('select',{},h('option',{value:'',textContent:'–'}),...Array.from({length:19},(_,i)=>h('option',{value:i/2,textContent:i/2})));
+  const f={fc:band(),lr:band(),gra:band(),p:band()},total=h('h2'),msg=h('p',{className:'err'});
+  const calc=()=>{const v=Object.values(f).map(x=>x.value);if(v.includes('')){total.textContent='Band tổng: –';return null}
+    const o=Math.floor(v.reduce((a,b)=>a+ +b,0)/4*2)/2;total.textContent='Band tổng: '+o;return o};
+  for(const k in f){f[k].value=g[k]??'';f[k].onchange=calc}calc();
+  const comment=h('textarea',{rows:4,placeholder:'Nhận xét chung',value:g.comment||''});
+  app.replaceChildren(h('h1',{textContent:`${s.name}${s.cls?' · '+s.cls:''}`}),h('p',{textContent:s.assignment.title}),btn('← Danh sách',list),...cards,
+    h('div',{className:'card'},h('h2',{textContent:'Chấm điểm'}),h('div',{className:'score'},'Fluency and Coherence',f.fc,'Lexical Resource',f.lr,'Grammatical Range and Accuracy',f.gra,'Pronunciation',f.p),total,comment,
+      h('div',{className:'row'},btn('Lưu điểm',async()=>{const overall=calc();if(overall===null){msg.textContent='Cần chấm đủ 4 tiêu chí.';return}msg.textContent='Đang lưu…';
+        try{await T('t_grade',{sid,grade:{fc:+f.fc.value,lr:+f.lr.value,gra:+f.gra.value,p:+f.p.value,overall,comment:comment.value,notes:Object.fromEntries(notes.map((n,i)=>[i,n.value]).filter(x=>x[1]))}});
+          DB=await T('t_list');msg.textContent='Đã lưu. Học sinh mở link kết quả sẽ thấy điểm.'}catch(e){msg.textContent=e.message}},'go')),msg))}
+login();
+</script></body></html>
